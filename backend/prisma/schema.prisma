@@ -1,0 +1,264 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextSearch"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  FULFILLED
+  CANCELLED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum ProductStatus {
+  ACTIVE
+  DRAFT
+  ARCHIVED
+}
+
+enum WebhookStatus {
+  RECEIVED
+  PROCESSED
+  FAILED
+  RETRYING
+}
+
+enum AnalyticsPeriod {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+model Merchant {
+  id            String   @id @default(cuid())
+  shop          String   @unique
+  accessToken   String   @map("access_token")
+  scopes        String
+  isActive      Boolean  @default(true) @map("is_active")
+  installedAt   DateTime @default(now()) @map("installed_at")
+  uninstalledAt DateTime? @map("uninstalled_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  users      User[]
+  orders     Order[]
+  products   Product[]
+  customers  Customer[]
+  webhookLogs WebhookLog[]
+  snapshots  AnalyticsSnapshot[]
+
+  @@map("merchants")
+}
+
+model User {
+  id         String   @id @default(cuid())
+  email      String   @unique
+  name       String?
+  password   String
+  role       String   @default("admin")
+  merchantId String   @map("merchant_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@map("users")
+}
+
+model Order {
+  id                 String           @id
+  merchantId         String           @map("merchant_id")
+  orderNumber        Int              @map("order_number")
+  email              String?
+  currency           String           @default("USD")
+  subtotalPrice      Decimal          @map("subtotal_price") @db.Decimal(10, 2)
+  totalPrice         Decimal          @map("total_price") @db.Decimal(10, 2)
+  totalDiscount      Decimal          @default(0) @map("total_discount") @db.Decimal(10, 2)
+  totalTax           Decimal          @default(0) @map("total_tax") @db.Decimal(10, 2)
+  shippingPrice      Decimal          @default(0) @map("shipping_price") @db.Decimal(10, 2)
+  financialStatus    String           @map("financial_status")
+  fulfillmentStatus  String           @map("fulfillment_status")
+  orderStatus        OrderStatus      @default(PENDING) @map("order_status")
+  cancelReason       String?          @map("cancel_reason")
+  cancelledAt        DateTime?        @map("cancelled_at")
+  refundedAmount     Decimal          @default(0) @map("refunded_amount") @db.Decimal(10, 2)
+  sourceName         String           @default("web") @map("source_name")
+  channel            String           @default("online")
+  customerId         String?          @map("customer_id")
+  country            String?
+  province          String?
+  city              String?
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+  processedAt        DateTime?        @map("processed_at")
+
+  merchant    Merchant    @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  customer    Customer?   @relation(fields: [customerId], references: [id])
+  orderItems  OrderItem[]
+
+  @@index([merchantId])
+  @@index([customerId])
+  @@index([createdAt])
+  @@index([orderStatus])
+  @@index([merchantId, createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String  @map("order_id")
+  productId String? @map("product_id")
+  title     String
+  quantity  Int     @default(1)
+  price     Decimal @db.Decimal(10, 2)
+  totalPrice Decimal @map("total_price") @db.Decimal(10, 2)
+  sku       String?
+  variantId String? @map("variant_id")
+  vendor    String?
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+model Product {
+  id          String        @id
+  merchantId  String        @map("merchant_id")
+  title       String
+  description String?
+  vendor      String?
+  productType String        @map("product_type")
+  status      ProductStatus @default(ACTIVE)
+  price       Decimal       @db.Decimal(10, 2)
+  compareAtPrice Decimal?   @map("compare_at_price") @db.Decimal(10, 2)
+  costPrice   Decimal?      @map("cost_price") @db.Decimal(10, 2)
+  sku         String?
+  barcode     String?
+  weight      Decimal?      @db.Decimal(10, 2)
+  weightUnit  String?       @map("weight_unit")
+  inventoryCount Int        @default(0) @map("inventory_count")
+  totalSales  Decimal       @default(0) @map("total_sales") @db.Decimal(10, 2)
+  totalSold   Int           @default(0) @map("total_sold")
+  imageUrl    String?       @map("image_url")
+  tags        String?
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  merchant   Merchant    @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+
+  @@index([merchantId])
+  @@index([totalSales])
+  @@index([totalSold])
+  @@map("products")
+}
+
+model Customer {
+  id              String   @id
+  merchantId      String   @map("merchant_id")
+  email           String?
+  firstName       String?  @map("first_name")
+  lastName        String?  @map("last_name")
+  phone           String?
+  city            String?
+  province       String?
+  country         String?
+  zip             String?
+  totalOrders     Int      @default(0) @map("total_orders")
+  totalSpent      Decimal  @default(0) @map("total_spent") @db.Decimal(10, 2)
+  averageOrderValue Decimal @default(0) @map("average_order_value") @db.Decimal(10, 2)
+  lifetimeValue   Decimal  @default(0) @map("lifetime_value") @db.Decimal(10, 2)
+  firstOrderDate  DateTime? @map("first_order_date")
+  lastOrderDate   DateTime? @map("last_order_date")
+  isReturning     Boolean  @default(false) @map("is_returning")
+  tags            String?
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  orders   Order[]
+
+  @@index([merchantId])
+  @@index([totalSpent])
+  @@index([totalOrders])
+  @@index([lifetimeValue])
+  @@map("customers")
+}
+
+model AnalyticsSnapshot {
+  id         String          @id @default(cuid())
+  merchantId String          @map("merchant_id")
+  period     AnalyticsPeriod
+  date       DateTime
+  revenue    Decimal         @default(0) @db.Decimal(10, 2)
+  totalOrders Int            @default(0) @map("total_orders")
+  averageOrderValue Decimal  @default(0) @map("average_order_value") @db.Decimal(10, 2)
+  newCustomers Int           @default(0) @map("new_customers")
+  returningCustomers Int     @default(0) @map("returning_customers")
+  conversionRate Decimal     @default(0) @map("conversion_rate") @db.Decimal(5, 2)
+  topProducts     Json?      @map("top_products")
+  metrics         Json?
+  createdAt       DateTime   @default(now()) @map("created_at")
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@unique([merchantId, period, date])
+  @@index([merchantId, period, date])
+  @@map("analytics_snapshots")
+}
+
+model WebhookLog {
+  id          String        @id @default(cuid())
+  merchantId  String        @map("merchant_id")
+  topic       String
+  payload     Json
+  status      WebhookStatus @default(RECEIVED)
+  errorMessage String?      @map("error_message")
+  retryCount  Int           @default(0) @map("retry_count")
+  processedAt DateTime?     @map("processed_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId])
+  @@index([topic])
+  @@index([status])
+  @@index([createdAt])
+  @@map("webhook_logs")
+}
+
+model RefreshToken {
+  id         String   @id @default(cuid())
+  token      String   @unique
+  merchantId String   @map("merchant_id")
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("refresh_tokens")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  merchantId String   @map("merchant_id")
+  action     String
+  entity     String
+  entityId   String   @map("entity_id")
+  metadata   Json?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([merchantId, createdAt])
+  @@index([action])
+  @@map("audit_logs")
+}

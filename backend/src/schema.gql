@@ -1,0 +1,123 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+type ConversionOutput {
+  rate: Float!
+  totalOrders: Float!
+  uniqueCustomers: Float!
+}
+
+type CustomersOutput {
+  newCustomers: Float!
+  returningCustomers: Float!
+  returningRate: Float!
+  topCustomers: [TopCustomer!]!
+  totalCustomers: Float!
+}
+
+type DashboardMetricsOutput {
+  conversion: ConversionOutput!
+  customers: CustomersOutput!
+  geographic: [GeographicPoint!]!
+  orders: OrdersOutput!
+  products: [ProductOutput!]!
+  revenue: [RevenueDataPoint!]!
+  summary: SummaryOutput!
+}
+
+type GeographicPoint {
+  count: Float!
+  country: String!
+}
+
+type OrderAnalyticsOutput {
+  cancelled: Float!
+  fulfilled: Float!
+  pending: Float!
+  refunded: Float!
+  total: Float!
+}
+
+type OrderCustomerOutput {
+  email: String
+  firstName: String
+  id: String!
+  lastName: String
+}
+
+type OrderItemOutput {
+  id: String!
+  price: Float!
+  quantity: Float!
+  title: String!
+  totalPrice: Float!
+}
+
+type OrderOutput {
+  createdAt: String!
+  currency: String!
+  customer: OrderCustomerOutput
+  email: String
+  financialStatus: String!
+  fulfillmentStatus: String!
+  id: String!
+  orderItems: [OrderItemOutput!]!
+  orderNumber: Float!
+  orderStatus: String!
+  subtotalPrice: Float!
+  totalPrice: Float!
+}
+
+type OrdersOutput {
+  cancelled: Float!
+  fulfilled: Float!
+  pending: Float!
+  refunded: Float!
+  total: Float!
+}
+
+type ProductOutput {
+  id: String!
+  inventoryCount: Float!
+  title: String!
+  totalSales: Float!
+  totalSold: Float!
+}
+
+type Query {
+  dashboardMetrics(endDate: String, startDate: String): DashboardMetricsOutput!
+  order(id: String!): OrderOutput
+  orderAnalytics(endDate: String, startDate: String): OrderAnalyticsOutput!
+  orders(limit: Int! = 20, page: Int! = 1, status: String): [OrderOutput!]!
+  revenueTrend(period: String! = "30days"): [RevenuePoint!]!
+}
+
+type RevenueDataPoint {
+  date: String!
+  revenue: Float!
+}
+
+type RevenuePoint {
+  date: String!
+  revenue: Float!
+}
+
+type SummaryOutput {
+  averageOrderValue: Float!
+  conversionRate: Float!
+  newCustomers: Float!
+  returningCustomers: Float!
+  returningRate: Float!
+  totalOrders: Float!
+  totalRevenue: Float!
+}
+
+type TopCustomer {
+  email: String
+  firstName: String
+  id: String!
+  lastName: String
+  totalOrders: Float!
+  totalSpent: Float!
+}
